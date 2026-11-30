@@ -1,0 +1,29 @@
+---
+# this ensures Jekyll reads the file to be transformed into CSS later
+# only Main files contain this front matter, not partials.
+---
+
+@import "solarized/solarized.scss";
+
+/* ---- additions for this project ---- */
+.reveal .slides section { text-align: left; }
+.reveal .slides section h1 { text-align: left; }
+.reveal table { font-size: 0.9em; margin: 0.4em 0; }
+.reveal .small { font-size: 0.7em; opacity: 0.8; }
+.reveal .exchange { border-left: 6px solid #268bd2; background: rgba(38,139,210,0.12); padding: 0.4em 0.7em; font-size: 0.85em; margin: 0.5em 0; }
+.reveal .exchange p { margin: 0.3em 0; }
+.reveal .who { display: inline-block; min-width: 7em; font-size: 0.7em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; color: #268bd2; }
+.reveal .pill { display: inline-block; border-radius: 999px; padding: 0 0.6em; font-weight: bold; white-space: nowrap; }
+.reveal .pill.reply { color: #859900; background: rgba(133,153,0,0.15); }
+.reveal .pill.amb { color: #b58900; background: rgba(181,137,0,0.15); }
+.reveal .pill.non { color: #dc322f; background: rgba(220,50,47,0.15); }
+.reveal .cols { display: flex; gap: 1.2em; align-items: flex-start; font-size: 0.95em; }
+.reveal .cols > div { flex: 1; }
+.reveal .bars { margin: 0.5em 0 0.8em; font-size: 0.85em; }
+.reveal .bars .row { display: grid; grid-template-columns: 6.5em 1fr 1fr; gap: 0.8em; align-items: center; margin-bottom: 0.4em; }
+.reveal .bars .head span { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+.reveal .track { position: relative; height: 1.5em; background: rgba(147,161,161,0.15); display: flex; align-items: center; }
+.reveal .track .b { height: 100%; }
+.reveal .track span { margin-left: 0.4em; font-weight: bold; }
+.reveal .b.int { background: #586e75; }
+.reveal .b.hear { background: #268bd2; }
