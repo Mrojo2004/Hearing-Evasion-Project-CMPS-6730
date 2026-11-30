@@ -30,3 +30,5 @@
 .reveal .slides section p, .reveal .slides section li { font-size: 0.9em; line-height: 1.4; }
 .reveal .slides section table { font-size: 0.8em; }
 .reveal .slides section h3 { font-size: 1.1em; white-space: nowrap; }
+.reveal .slides section.title-slide { text-align: center; padding-top: 170px; }
+.reveal .slides section.title-slide h1, .reveal .slides section.title-slide h3, .reveal .slides section.title-slide p { text-align: center; }
