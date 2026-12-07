@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Do They Answer the Question?</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">CMPS 6730 · Evasion detection in congressional hearings</p>
+    <h1>Do They Answer the Question?</h1>
+    <p class="lede">Paste a member's question and a witness's answer from a hearing. The model labels the answer
+      using the CLARITY scheme: <b>Clear Reply</b>, <b>Ambivalent</b>, or <b>Clear Non-Reply</b>.</p>
+  </header>
+
+  <div class="examples">
+    <span>Try a real exchange from my labeled sample:</span>
+    {% for ex in examples %}
+      <button type="button" class="ex" data-i="{{ loop.index0 }}">{{ ex.name }}</button>
+    {% endfor %}
+  </div>
+
+  <form method="post" action="/">
+    {{ form.question.label }}
+    {{ form.question() }}
+    {{ form.answer.label }}
+    {{ form.answer() }}
+    {{ form.submit(class_="primary") }}
+  </form>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  {% if result %}
+  <section class="result">
+    <p class="small">Predicted label</p>
+    <p class="label label-{{ result.label | replace(' ', '-') | lower }}">{{ result.label }}</p>
+    <p>{{ result.description }}</p>
+    <div class="bars">
+      {% for name, p in result.probs %}
+      <div class="row">
+        <span>{{ name }}</span>
+        <div class="track"><div class="fill fill-{{ name | replace(' ', '-') | lower }}" style="width: {{ '%.0f' % (p * 100) }}%"></div></div>
+        <span class="pct">{{ '%.0f' % (p * 100) }}%</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="small">Model: {{ result.model }}. Confidence is the model's probability for each label.</p>
+  </section>
+  {% endif %}
+
+  <footer class="small">Marcus Rojo · Tulane University · Labels follow Thomas et al. (2024, 2026).</footer>
+</main>
+<script>
+  const EXAMPLES = {{ examples | tojson }};
+  document.querySelectorAll('button.ex').forEach(b => b.addEventListener('click', () => {
+    const ex = EXAMPLES[+b.dataset.i];
+    document.getElementById('question').value = ex.q;
+    document.getElementById('answer').value = ex.a;
+  }));
+</script>
+</body>
+</html>
