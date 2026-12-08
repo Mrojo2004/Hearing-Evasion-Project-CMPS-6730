@@ -58,3 +58,5 @@ All experiments in the report, including the LLM baseline and party analysis, ru
 | `tests/` | unit tests |
 | `labeled.csv` | my 300 hand labels |
 | `annotator2.csv` | the second annotator's 50 labels |
+
+*AI use: An AI assistant helped debug code and suggested note tags for 98 labeled exchanges that I reviewed. All labels and interpretations are my own.*
