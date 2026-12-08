@@ -1,7 +1,7 @@
 # Do They Answer the Question? Detecting Evasion in Congressional Hearings.
 
 **Author:** Marcus Rojo (`mrojo1@tulane.edu`)  
-**Course:** CMPS 6730 | Natural Language Processing 
+**Course:** CMPS 6730 | Natural Language Processing   
 **Final report:** [report/report.pdf](report/report.pdf) | **Slides:** https://mrojo2004.github.io/Hearing-Evasion-Project-CMPS-6730/
 
 ## Overview & Goals
@@ -21,4 +21,40 @@ In congressional oversight hearings, executive-branch officials often *sound* re
 ## Demo
 ![Demo](report/figures/demo.png)
 
+## Results
 
+| Model (5-fold CV on hearing labels, grouped by hearing) | Macro-F1 (mean ± SD) |
+|---|---|
+| Majority class | 0.235 ± 0.034 |
+| TF-IDF + logistic regression | 0.381 ± 0.086 |
+| RoBERTa (a): hearing labels only | 0.385 ± 0.075 |
+| RoBERTa, CLARITY only (no hearing training) | 0.468 ± 0.043 |
+| Qwen2.5-3B, few-shot (6 examples) | 0.553 ± 0.060 |
+| **RoBERTa (b): CLARITY → hearing labels** | **0.603 ± 0.094** (0.554 in a rerun) |
+
+![Cross-validated macro-F1](report/figures/cv_results.png)
+
+## How to run
+
+```bash
+pip install -r requirements.txt && pip install -e .   # installs the `nlp` command
+nlp dl-data      # downloads C-QUERI hearings and my labels, builds the 13,678 pairs
+nlp stats        # corpus and label statistics
+nlp evaluate     # baselines with 5-fold grouped cross-validation (CPU)
+nlp train        # trains the final RoBERTa model (GPU recommended)
+nlp web          # starts the demo at http://127.0.0.1:5000
+pytest tests     # unit tests
+```
+All experiments in the report, including the LLM baseline and party analysis, run in [`notebooks/final_experiments.ipynb`](notebooks/final_experiments.ipynb) on a Colab T4 GPU.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `nlp/` | the code: data loading and pair building, features, models, evaluation and party analysis, `nlp` command, demo app |
+| `notebooks/` | final experiments (all report results) and the milestone notebook |
+| `report/` | LaTeX source, figures, and PDF of the final report |
+| `docs/` | presentation slides (GitHub Pages) |
+| `tests/` | unit tests |
+| `labeled.csv` | my 300 hand labels |
+| `annotator2.csv` | the second annotator's 50 labels |
