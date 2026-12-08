@@ -9,14 +9,14 @@
 <body>
 <main>
   <header>
-    <p class="kicker">CMPS 6730 · Evasion detection in congressional hearings</p>
+    <p class="kicker">CMPS 6730 | Evasion detection in congressional hearings</p>
     <h1>Do They Answer the Question?</h1>
     <p class="lede">Paste a member's question and a witness's answer from a hearing. The model labels the answer
       using the CLARITY scheme: <b>Clear Reply</b>, <b>Ambivalent</b>, or <b>Clear Non-Reply</b>.</p>
   </header>
 
   <div class="examples">
-    <span>Try a real exchange from my labeled sample:</span>
+    <span>Load a real exchange from my labeled sample:</span>
     {% for ex in examples %}
       <button type="button" class="ex" data-i="{{ loop.index0 }}">{{ ex.name }}</button>
     {% endfor %}
@@ -50,7 +50,7 @@
   </section>
   {% endif %}
 
-  <footer class="small">Marcus Rojo · Tulane University · Labels follow Thomas et al. (2024, 2026).</footer>
+  <footer class="small">Marcus Rojo | Tulane University | Labels follow Thomas et al. (2024, 2026).</footer>
 </main>
 <script>
   const EXAMPLES = {{ examples | tojson }};
