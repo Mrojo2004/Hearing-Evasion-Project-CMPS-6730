@@ -1,4 +1,4 @@
-# Do They Answer the Question? Detecting Evasion in Congressional Hearings.
+# Do They Answer the Question? Detecting Evasion in Congressional Hearings
 
 **Author:** Marcus Rojo (`mrojo1@tulane.edu`)  
 **Course:** CMPS 6730 | Natural Language Processing   
