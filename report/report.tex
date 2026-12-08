@@ -10,8 +10,6 @@
 \usepackage{microtype}
 \aclfinalcopy
 
-% Red = a number that comes from notebooks/final_experiments.ipynb. Search for \TODO before submitting.
-\newcommand{\TODO}[1]{\textcolor{red}{[#1]}}
 
 \title{Do They Answer the Question?\\Detecting Evasion in Congressional Oversight Hearings}
 
@@ -25,35 +23,35 @@
 \maketitle
 
 \begin{abstract}
-Executive-branch officials testifying before Congress often sound responsive without answering the question asked. Existing evasion classifiers are trained and tested only on presidential interviews. I build a corpus of 13,678 member-question/witness-answer pairs from congressional oversight hearings (2003--2022), hand-label 300 of them with the three-way CLARITY scheme (Clear Reply, Ambivalent, Clear Non-Reply), and ask two questions. First, do interview-trained classifiers transfer to hearings? Shallow lexical baselines collapse out of domain, while a RoBERTa cross-encoder holds up (\TODO{0.55 $\rightarrow$ 0.58} macro-F1). Hearings also look different: officials answer outright far more often than presidents do (\TODO{46\%} vs.\ 26\% Clear Replies). Under 5-fold cross-validation grouped by hearing, fine-tuning on hearing labels \TODO{improves / does not improve} macro-F1 to \TODO{X}, and an open LLM baseline reaches \TODO{X}. Second, do officials evade more when questioned by the party opposite the president they serve? Using prediction-powered inference to correct for the classifier's systematic errors, and controlling for question difficulty, questioner party, and Congress, I find \TODO{no detectable / a X-point} difference (\TODO{95\% CI}).
+U.S. executive-branch officials testifying before Congress often sound responsive without actually answering the question being asked. Existing evasion classifiers have only been trained and tested on presidential interviews. I build a corpus of 13,678 member-question/witness-answer pairs from congressional oversight hearings (2003--2022), hand-label 300 of them with the three-way CLARITY scheme (Clear Reply, Ambivalent, Clear Non-Reply), and ask two main questions. First, do interview-trained classifiers transfer to hearings? Every model loses accuracy out of domain, but shallow models bear the greatest loss (lexical overlap 0.47 $\rightarrow$ 0.27 macro-F1), while in comparison, a RoBERTa cross-encoder retains more (0.57 $\rightarrow$ 0.47). Hearings also look quite different from presidential interviews: officials answer outright far more often than presidents do (56\% vs.\ 26\% Clear Replies). Under 5-fold cross-validation grouped by hearing, RoBERTa trained on interviews and then fine-tuned on hearing labels scores 0.60 $\pm$ 0.09 (0.55 in a rerun), which is on par with a few-shot Qwen2.5-3B baseline (0.55 $\pm$ 0.06) and far ahead of RoBERTa trained on hearing labels alone (0.39). Second, do officials evade more when questioned by the party opposite the presidential administration at the time of the hearing? Using prediction-powered inference to correct for the classifier's systematic errors, and controlling for question difficulty, questioner party, and Congress, I find no statistically detectable difference: opposing-party questioners receive 1.7 points more Clear Non-Replies (95\% CI $-$3.2 to 6.7) and 6.3 points more Ambivalent or Non-Reply answers ($-$3.8 to 16.3).
 \end{abstract}
 
 \section{Introduction}
-Congressional oversight relies on committee hearings, where members of Congress question agency heads, cabinet secretaries, and other executive-branch witnesses. Witnesses often sound responsive without actually answering: they pivot to talking points, answer a narrower question, or promise to ``get back to you.'' Judging these responses is slow, subjective work done one hearing at a time, and to my knowledge there is no large-scale measure of when witnesses evade.
+U.S. Congressional oversight relies on committee hearings, where members of Congress question agency heads, cabinet secretaries, and other executive-branch witnesses. Witnesses often sound responsive without actually answering, as they pivot to talking points, answer a narrower question, or promise to ``get back to you.'' Judging and categorizing these responses is slow, subjective work done one hearing at a time, and to my knowledge, no large-scale measure exists for when witnesses evade during Congressional oversight hearings.
 
 Existing evasion classifiers \citep{thomas2024,thomas2026} are trained on presidential media interviews and evaluated only on classification accuracy. This project goes beyond that work in three ways:
 \begin{enumerate}
-  \item \textbf{Domain transfer.} Does a classifier trained on interviews work in oversight hearings, where witnesses testify under oath to members with formal authority? I test this directly on hand-labeled hearing exchanges.
-  \item \textbf{Question difficulty as a confound.} Hostile, multi-part, or presuppositional questions may look ``evaded'' regardless of the witness. I measure question difficulty and control for it, so that harder questions are not mistaken for evasive answers.
-  \item \textbf{Trustworthy political conclusions.} The classifier makes mistakes, so treating its predictions as true labels would bias the party-alignment result. I use my hand labels to measure those mistakes and correct for them with prediction-powered inference \citep{angelopoulos2023}.
+  \item \textbf{Domain transfer.} Does a classifier trained on interviews work successfully in oversight hearings, where witnesses testify under oath to members with formal authority? I test this directly on 300 hand-labeled hearing exchanges.
+  \item \textbf{Question difficulty as a confound.} Hostile, multi-part, or presuppositional questions may appear as ``evaded'' regardless of the witness. I measure question difficulty and control for it so harder questions are not mistaken for evasive answers.
+  \item \textbf{Ensuring unbiased party estimates.} The classifier can make mistakes, so treating its predictions as true labels would bias the party-alignment result. To avoid this, I use my hand labels to measure those mistakes and correct for them with prediction-powered inference \citep{angelopoulos2023}.
 \end{enumerate}
 
 \noindent\textbf{Task.} Given a member's question $q$ and the witness's reply $a$, predict a label in \{Clear Reply, Ambivalent, Clear Non-Reply\}. \textbf{Substantive question.} Do witnesses evade more when the questioner belongs to the party opposite the administration they serve, after controlling for question difficulty?
 
 \section{Related Work}
-\citet{ferracane2021} annotate exchanges from 20 congressional hearings for how a response addresses the question and for perceived sincerity, and show that modeling annotator disagreement improves prediction. My project differs in scale and goal: I classify thousands of exchanges and use the predictions to test a political hypothesis.
-\citet{thomas2024} introduce a two-level taxonomy of response clarity and evasion techniques, with about 3,400 labeled pairs from presidential interviews; their best results came from first classifying the fine-grained technique. Their data are my training source and in-domain benchmark.
-\citet{thomas2026} built the SemEval-2026 CLARITY shared task on that dataset; 124 teams registered, and the best system reached 0.89 macro-F1 on three-way clarity, mostly with LLM prompting. I adopt their labels for comparability, but evaluate out of domain, which the shared task does not.
-\citet{rudra2025} build C-QUERI, my hearing source, and show that a questioner's party is predictable from question text. They study the question side; I study whether answers actually answer.
-\citet{louis2020} build Circa, a corpus of cooperative indirect answers to yes/no questions, and find that entailment pretraining helps. It is a reminder that indirect is not the same as evasive, and it informs my labeling rule for sincere ``I don't know'' answers.
-\citet{angelopoulos2023} and \citet{egami2023} show how to combine many model predictions with a small gold-labeled sample to obtain unbiased estimates and valid confidence intervals, which I apply to the party-alignment analysis, a step absent from prior evasion work.
+\citet{ferracane2021} annotate exchanges from 20 congressional hearings on how a response addresses the question and perceived sincerity, and they show that modeling annotator disagreement improves prediction. My project differs in scale and goal as I classify thousands of exchanges and use the predictions to test a political hypothesis.
+\citet{thomas2024} introduce a two-level taxonomy of response clarity and evasion techniques, with about 3,400 labeled pairs from presidential interviews, and their best results came from initially classifying the fine-grained technique. I use their data as the source domain for transfer to hearings, and their test set as an in-domain benchmark.
+\citet{thomas2026} then built the SemEval-2026 CLARITY task on that dataset. In this dataset, 124 teams registered, and the best system reached 0.89 macro-F1 on three-way clarity, primarily with LLM prompting. I adopt their labels for comparability, but I instead evaluate out-of-domain, which the task does not.
+\citet{rudra2025} build C-QUERI, which is my hearing source, and show that a questioner's party is predictable from the initial question text. They study the question side, while I study whether answers actually provide an answer in accordance with the question asked or if they are evasive. 
+\citet{louis2020} build Circa, a corpus of cooperative indirect answers to yes/no questions, and find that entailment pretraining helps. It serves as a reminder that indirect is not the same as evasive, and it informs my labeling rule for sincere ``I don't know'' answers.
+\citet{angelopoulos2023} and \citet{egami2023} also show how to combine many model predictions with a small hand-labeled sample to obtain unbiased estimates and valid confidence intervals. I then apply this to the party-alignment analysis, a step that appears absent from previous evasion work.
 
 \section{Data}
-\textbf{CLARITY / QEvasion} \citep{thomas2024}: 3,448 training and 308 test question--answer pairs from U.S.\ presidential interviews, each with a clarity label. I use each labeled sub-question with its full answer, and hold out 10\% of training (stratified) as a development set (3,103 / 345 / 308). Labels are imbalanced: Ambivalent 59\%, Clear Reply 31\%, Clear Non-Reply 10\% in training (67\% / 26\% / 7.5\% in test).
+\textbf{CLARITY / QEvasion} \citep{thomas2024}: 3,448 training and 308 test question--answer pairs from U.S.\ presidential interviews, each labeled for clarity. I use each labeled single sub-question with its respective full answer. I hold out 10\% of the training set (stratified) as a development set, which gives 3,103 / 345 / 308 train / dev/ test. The data labels are imbalanced: Ambivalent 59\%, Clear Reply 31\%, Clear Non-Reply 10\% in training (67\% / 26\% / 7.5\% in test).
 
-\textbf{C-QUERI} \citep{rudra2025}: hearing transcripts from the 108th--117th Congresses, segmented into speaker-tagged utterances (name, role, party, majority status), with GovInfo metadata for each hearing (date, committee, witness names and titles). The public release contains 3,372 hearings, a subset of the paper's 16,130.
+\textbf{C-QUERI} \citep{rudra2025}: hearing transcripts from the 108th--117th Congresses, which are segmented into speaker-tagged utterances. Each utterance (name, role, party, majority status), and each hearing includes GovInfo metadata (date, committee, witness names and titles). The public release contains 3,372 hearings, a subset of the paper's 16,130.
 
-\textbf{Pair construction.} I build question--answer pairs myself: each member's turn is paired with the immediately following witness turn in the same hearing, then filtered (Table~\ref{tab:funnel}). I keep oversight-heavy committees (Judiciary, Homeland Security, Oversight/Governmental Affairs, Armed Services, Foreign Affairs, Intelligence), require the member's turn to contain a question mark, drop very short or very long answers, and keep executive-branch witnesses: an official title (Secretary, Director, Administrator\ldots) together with a federal agency, excluding legislative-branch bodies (GAO, CBO, CRS), inspectors general, and private-sector or academic witnesses. \emph{Party alignment} is 1 if the questioner's party matches the president's on the hearing date. The corpus has 13,678 pairs from 660 hearings, leaning toward Democratic administrations (9,344 pairs) over Republican ones (4,334), with both alignment conditions well represented under each. Merging spelling variants of witness names (e.g., three spellings of FBI Director Mueller) reduces 1,064 witness strings to \TODO{N} witnesses.
+\textbf{Pair construction.} I build question--answer pairs myself from C-QUERI's speaker-tagged utterances and the raw GovInfo metadata, rather than using any pre-built pairing. I pair each member's utterance with the immediately following witness utterance in the same hearing, and then I filter them (Table~\ref{tab:funnel}). I keep oversight-heavy committees (Judiciary, Homeland Security, Oversight/Governmental Affairs, Armed Services, Foreign Affairs, Intelligence), require the member's turn (what the member says before the response) to contain a question mark, drop very short or very long answers, and keep executive-branch witnesses. A witness counts as an executive-branch official if their title if of an office in a federal agency (Secretary, Director, Administrator\ldots). Together with a federal agency, this excludes legislative-branch bodies (GAO, CBO, CRS), inspectors general, and private-sector or academic witnesses. \emph{Party alignment} is classified as 1 if the questioner's party matches the president's on the hearing date. The corpus has 13,678 pairs from 660 hearings and 1,064 distinct witness strings, with a median of 50 words per question and 67 per answer. The corpus leans toward Democratic administrations (9,344 pairs) over Republican ones (4,334), with both alignment conditions well represented under each. Furthermore, merging spelling variants of witness names (e.g., three spellings of FBI Director Mueller) reduces 1,064 witness strings to 778 witnesses.
 
 \begin{table}[t]
 \centering\small
@@ -74,71 +72,71 @@ Member $\rightarrow$ witness pairs & 71,730 \\
 \label{tab:funnel}
 \end{table}
 
-\textbf{Hand labels.} I labeled 300 pairs sampled at most four per hearing and balanced across alignment, blind to party, following CLARITY's definitions: dodging, deflection, partial, implicit, and overly general answers are \emph{Ambivalent}; only open withholding (declining, deferring, claiming ignorance, asking for clarification) is \emph{Clear Non-Reply}. A \texttt{DISCARD} label marks pairs that are not real question--answer exchanges. While labeling I wrote down rules for recurring hearing-specific cases: panel hand-offs (``Ms.\ Randa?''), where the real question was asked in an earlier turn, are discarded; rhetorical turns with no information request are discarded; answers cut off by an interruption are labeled only if the part present already answers or refuses; and questions answered ``for the record'' are Clear Non-Replies but tagged, since a written answer often follows in the hearing appendix. \TODO{N} pairs were discarded (\TODO{X} of them hand-offs), and \TODO{N} involved non-federal witnesses (state and local officials, advocacy groups) that passed the title filter; I exclude these, leaving \TODO{N} labeled exchanges (\TODO{X}\% Clear Reply, \TODO{X}\% Ambivalent, \TODO{X}\% Clear Non-Reply). A second annotator independently labeled 50 pairs: raw agreement \TODO{X}, Cohen's $\kappa$ = \TODO{X}.
+\textbf{Hand labels.} I labeled a sample of 300 pairs which are capped at four per hearing and balanced across alignment, blind to party, using a written guide that follows CLARITY's definitions: dodging, deflection, partial, implicit, and overly general answers are \emph{Ambivalent}; only open withholding (declining, deferring, claiming ignorance, asking for clarification) is \emph{Clear Non-Reply}. Party information is hidden during labeling, and a \texttt{DISCARD} label marks exchange-pairs that are not real question--answer pairs. While labeling, I wrote down rules for recurring hearing-specific cases, such as panel hand-offs (``Ms.\ Randa?''), where the real question was asked in an earlier turn, are discarded; rhetorical turns with no information request are discarded; answers cut off by an interruption are labeled only if the part present already answers or refuses; and questions answered ``for the record'' are Clear Non-Replies but tagged, since a written answer often follows in the hearing appendix. 40 pairs were discarded (10 of them hand-offs), and 26 of the remaining 260 pairs involved non-federal witnesses (state and local officials, advocacy groups) that passed the initial title filter; I exclude these due to their non-executive branch positions, which leaves 234 labeled exchanges (55.6\% Clear Reply, 35.0\% Ambivalent, 9.4\% Clear Non-Reply). A second annotator, given only the written guidelines, independently labeled 50 pairs: raw agreement was 68\% (Cohen's $\kappa$ = 0.49 over all four labels), and $\kappa$ = 0.43 on the 46 pairs neither of us discarded, which presents a moderate agreement. Every disagreement involved the Ambivalent label: eight exchanges I labeled Ambivalent, the second annotator labeled Clear Reply, and four of my Clear Non-Replies, the second annotator labeled Ambivalent; most importantly, our labeling never disagreed between Clear Reply and Clear Non-Reply.
 
 \section{Approach}
-All models use scikit-learn, Hugging Face \texttt{transformers}, and PyTorch; the code is a Python package with tests (\texttt{nlp/} in the repository).
+All models use scikit-learn, Hugging Face \texttt{transformers}, and PyTorch; the code is a Python package with tests (\texttt{nlp/} found in the repository).
 
-\textbf{Baselines.} (1) \emph{Majority class}. (2) \emph{Lexical overlap}: logistic regression on the share of the question's content words reused in the answer, question--answer Jaccard similarity, and log answer length, which tests the naive view that answering means reusing the question's words. (3) \emph{TF-IDF + LR}: word and bigram TF-IDF features computed separately for question and answer, with class-balanced logistic regression.
+\textbf{Baselines.} (1) \emph{Majority class} always predicts the most frequent training label (Clear Reply on hearings), the score achievable without learning anything. (2) \emph{Lexical overlap} is a logistic regression on three features: the share of the question's content words reused in the answer, question--answer similarity (shared words over all distinct words), and log answer length. It tests the naive view that answering means reusing the question's words. (3) \emph{TF-IDF + LR} uses word and two-word-phrase frequencies, weighted down for words common to every exchange and computed separately for question and answer, with class-balanced logistic regression so that rare labels are not ignored.
 
-\textbf{Cross-encoder.} \texttt{roberta-base} \citep{liu2019} reads the question and answer together (``$q$ \texttt{</s></s>} $a$''), truncated to 512 tokens by trimming the answer; long hearing questions are first cut to their last 200 words, where the actual ask usually is. I fine-tune with class-weighted cross-entropy so that errors on rare labels cost more (AdamW, learning rate $2\times10^{-5}$, batch 16, linear warmup), keeping the epoch with the best development macro-F1. Two hearing variants: \textbf{(a)} fine-tuned on hearing labels only; \textbf{(b)} trained on CLARITY first, then fine-tuned on hearing labels.
+\textbf{Cross-encoder (main model).} \texttt{roberta-base} \citep{liu2019}, a pretrained language model, reads the question and answer together as one input (``$q$ \texttt{</s></s>} $a$''), so it can judge whether the answer responds to that question. Inputs are capped at 512 tokens by trimming the answer, and long hearing questions are first cut to their last 200 words, where the actual ask usually is. I fine-tune with class-weighted cross-entropy, so errors on rare labels cost more (AdamW, batch size 16, linear warmup). Two variants: \textbf{(a)} trained on hearing labels only (8 epochs, learning rate $2\times10^{-5}$); \textbf{(b)} trained on CLARITY first (4 epochs, keeping the epoch with the best development macro-F1), then fine-tuned on hearing labels (4 epochs, learning rate $1\times10^{-5}$).
 
-\textbf{LLM baseline.} Qwen2.5-3B-Instruct \citep{qwen2025}, prompted with the label definitions, zero-shot and few-shot (six CLARITY training examples, two per label). Rather than parsing free text, I score each label by its log-probability as the model's reply and take the most likely, so every output is valid.
+\textbf{LLM baseline.} Since LLM prompting led the SemEval task, I also prompt Qwen2.5-3B-Instruct \citep{qwen2025} with the label definitions, zero-shot and few-shot (six CLARITY training examples, two per label), with no training on hearings. Rather than parsing free text, I score each label by its log-probability as the model's reply and take the most likely, so every output is valid.
 
-\textbf{Question difficulty.} Five features per question: number of question marks (sub-questions), yes/no form, length in words, negative tone from VADER \citep{hutto2014}, and a pattern for loaded framings that presuppose wrongdoing (``why did you fail to\ldots'', ``isn't it true\ldots''). I test whether they add predictive information (ablation) and use them as controls in the party analysis.
+\textbf{Question difficulty.} Five features per question: number of question marks (sub-questions), yes/no form, length in words, negativity of tone from VADER \citep{hutto2014}, and a pattern for loaded framing that presupposes wrongdoing (``why did you fail to\ldots'', ``isn't it true\ldots''). I test whether they add predictive information (ablation) and use them as controls in the party analysis.
 
-\textbf{Evaluation.} The primary metric is macro-F1, which averages F1 over the three classes so the rare Clear Non-Reply class counts equally; I also report per-class precision and recall and confusion matrices. Following my milestone feedback, all hearing results use \textbf{5-fold cross-validation grouped by hearing} (stratified by label), so a model is never tested on a hearing it trained on; I report the mean and standard deviation across folds and the pooled out-of-fold score.
+\textbf{Evaluation.} The primary metric is macro-F1, which averages F1 across the three classes, so the rare Clear Non-Reply class counts as much as the common ones. I also report per-class precision (how often a predicted label is correct) and recall (how many true cases are found), and confusion matrices. Following my milestone feedback, all hearing results use \textbf{5-fold cross-validation grouped by hearing} (stratified by label), so a model is never tested on a hearing it trained on; I report the mean and standard deviation across folds and the pooled out-of-fold score. Inter-annotator agreement gives a realistic ceiling: a model cannot be expected to agree with me more than another person does.
 
-\textbf{Party analysis.} The best model is trained on all hearing labels and applied to every federal-witness exchange in the corpus, giving a predicted probability of evasion $\hat{Y}$. Naively averaging $\hat{Y}$ by party would inherit the classifier's systematic errors. Prediction-powered inference corrects this with the hand-labeled sample: for a mean,
+\textbf{Party analysis.} The best model is trained on all hearing labels and applied to every federal-witness exchange in the corpus, giving a predicted probability of evasion $\hat{Y}$. Naively averaging $\hat{Y}$ by party would inherit the classifier's systematic errors. Prediction-powered inference \citep{angelopoulos2023} corrects this with the hand-labeled sample: for a mean,
 \[
 \hat\theta^{PP} = \frac{1}{N}\sum_{i=1}^{N}\hat{Y}_i \;-\; \frac{1}{n}\sum_{j=1}^{n}\big(\hat{Y}_j - Y_j\big),
 \]
-the model's corpus average minus its average error on the labeled sample, computed within each alignment group because labels were sampled by group. For regression, $\hat\beta^{PP} = \hat\beta(X_{corpus}, \hat{Y}) - \hat\beta(X_{labeled}, \hat{Y}-Y)$, a linear probability model of evasion on alignment, questioner party, the five difficulty features, and Congress fixed effects, with standard errors clustered by hearing. I report two outcomes: Clear Non-Reply only (open refusal), and Ambivalent or Clear Non-Reply (any answer short of a clear reply). As a robustness check, I fit the model-only regression with witness fixed effects, comparing each witness's answers to the two parties.
+the model's corpus average minus its average error on the labeled sample, computed within each alignment group because labels were sampled by group. For regression, $\hat\beta^{PP} = \hat\beta(X_{corpus}, \hat{Y}) - \hat\beta(X_{labeled}, \hat{Y}-Y)$: a linear probability model of evasion on alignment, questioner party, the five difficulty features, and Congress fixed effects, with standard errors clustered by hearing. I report two outcomes: Clear Non-Reply only (open refusal), and Ambivalent or Clear Non-Reply (any answer short of a clear reply). As a robustness check, I fit the model-only regression with witness fixed effects, comparing each witness's answers to the two parties.
 
 \section{Experiments and Results}
 
 \subsection{Transfer from interviews to hearings}
-Table~\ref{tab:transfer} trains every model on CLARITY and tests on the CLARITY test set and on my hearing labels. The shallow baselines collapse out of domain (lexical overlap \TODO{0.47 $\rightarrow$ 0.29}), while RoBERTa holds steady (\TODO{X $\rightarrow$ X}): it has learned something closer to ``does this answer respond?'' than surface word matching. RoBERTa remains far below the best shared-task system on interviews (0.89).
+Table~\ref{tab:transfer} trains every model on CLARITY, testing on the CLARITY test set and on my hearing labels. Every model loses accuracy out-of-domain, but the shallow baselines present the greatest losses (lexical overlap 0.470 $\rightarrow$ 0.265, TF-IDF 0.420 $\rightarrow$ 0.341), while RoBERTa keeps more of its performance (0.566 $\rightarrow$ 0.470), as it has learned something closer to ``does this answer respond?'' rather than simply surface word matching. RoBERTa remains far below the best shared-task system on interviews (0.89). The LLM behaves differently: it scores \emph{higher} on hearings than on CLARITY's test set (few-shot 0.551 vs.\ 0.408), which is consistent with congressional hearing answers being more often direct and easier to recognize.
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{lcc}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcc}
 \toprule
 Model (trained on CLARITY) & CLARITY test & Hearings \\
 \midrule
-Majority class & 0.267 & \TODO{} \\
-Lexical overlap & 0.470 & \TODO{} \\
-TF-IDF + LR & 0.420 & \TODO{} \\
-RoBERTa & \TODO{} & \TODO{} \\
-LLM zero-shot (Qwen2.5-3B) & \TODO{} & \TODO{} \\
-LLM few-shot (Qwen2.5-3B) & \TODO{} & \TODO{} \\
+Majority class & 0.267 & 0.173 \\
+Lexical overlap & 0.470 & 0.265 \\
+TF-IDF + LR & 0.420 & 0.341 \\
+RoBERTa & 0.566 & 0.470 \\
+LLM zero-shot (Qwen2.5-3B) & 0.338 & 0.473 \\
+LLM few-shot (Qwen2.5-3B) & 0.408 & 0.551 \\
 \bottomrule
-\end{tabular}
-\caption{Macro-F1 with no hearing training. Hearings: my \TODO{N} labeled exchanges.}
+\end{tabular}}
+\caption{Macro-F1 with no hearing training. Hearings: my 234 labeled federal-witness exchanges.}
 \label{tab:transfer}
 \end{table}
 
-\textbf{Hearings are not interviews.} My hearing labels are \TODO{46\%} Clear Reply, \TODO{43\%} Ambivalent, and \TODO{11\%} Clear Non-Reply, against 26\% / 67\% / 7.5\% in CLARITY's test set: witnesses under oath answer outright more often, and hedge less, than presidents in interviews. The interview-trained model has not adjusted. It labels \TODO{X of Y} Clear Replies as Ambivalent (Clear Reply precision \TODO{X}, recall \TODO{X}) and over-flags evasion (Clear Non-Reply precision \TODO{X}). Part of the gap may reflect differences between my labeling and CLARITY's annotators, which the agreement study bounds (\S3).
+\textbf{Hearings differ from interviews.} My hearing labels are 55.6\% Clear Reply, 35.0\% Ambivalent, and 9.4\% Clear Non-Reply, against 26\% / 67\% / 7.5\% in CLARITY's test set. These results highlight that witnesses under oath answer outright more often, and hedge less, compared to presidents in interviews. The interview-trained model has not adjusted, however. It predicts Ambivalent for 143 of 234 exchanges (82 truly are) and labels 79 of 130 Clear Replies as Ambivalent (Clear Reply precision at 0.94, recall at 0.26), and it over-flags refusals (Clear Non-Reply precision at 0.33, recall at 0.82). Part of the gap seen here may reflect differences between my labeling and CLARITY's annotators, and my moderate agreement with a second annotator ($\kappa$ = 0.43, Section~3) shows how subjective the Ambivalent boundary is.
 
 \subsection{Cross-validated results on hearings}
-Table~\ref{tab:cv} and Figure~\ref{fig:cv} report 5-fold grouped cross-validation on the hearing labels. \TODO{Two or three sentences: which model is best; does (b) beat (a), i.e.\ does CLARITY pretraining help; how large is the fold-to-fold spread; how does the LLM compare.}
+Table~\ref{tab:cv} and Figure~\ref{fig:cv} report 5-fold grouped cross-validation on the hearing labels. RoBERTa variant (b), which is trained on CLARITY and then fine-tuned on hearing labels, scores highest in the main run (0.603 $\pm$ 0.094). Interview pretraining also matters, as the same model trained solely on hearing labels (a) reaches only 0.385, which is no better than TF-IDF, likely because about 190 training exchanges per fold are too few to fine-tune RoBERTa without the interview data. The few-shot LLM comes second (0.553 $\pm$ 0.060) without any training on hearings. Scores varied by 0.03--0.13 from fold to fold, so differences smaller than about 0.1, such as between variant (b) and the few-shot LLM, could be due to chance and are not reliable. Training is also not exactly repeatable on a GPU: a full rerun of the notebook gave 0.554 $\pm$ 0.035 for variant (b) and 0.390 for (a), so (b) and the few-shot LLM should be considered tied, while the advantage of CLARITY pretraining over hearings-only training held in both runs.
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{lcc}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcc}
 \toprule
 Model & Mean $\pm$ SD & Pooled \\
 \midrule
-Majority class & \TODO{} & \TODO{} \\
-TF-IDF + LR (hearings) & \TODO{} & \TODO{} \\
-\quad + difficulty features & \TODO{} & \TODO{} \\
-RoBERTa, CLARITY only & \TODO{} & \TODO{} \\
-RoBERTa (a) hearings only & \TODO{} & \TODO{} \\
-RoBERTa (b) CLARITY $\rightarrow$ hearings & \TODO{} & \TODO{} \\
-LLM zero-shot & \TODO{} & \TODO{} \\
-LLM few-shot & \TODO{} & \TODO{} \\
+Majority class & 0.235 $\pm$ 0.034 & 0.238 \\
+TF-IDF + LR (hearings) & 0.381 $\pm$ 0.086 & 0.381 \\
+\quad + difficulty features & 0.465 $\pm$ 0.125 & 0.451 \\
+RoBERTa, CLARITY only & 0.468 $\pm$ 0.043 & 0.470 \\
+RoBERTa (a) hearings only & 0.385 $\pm$ 0.075 & 0.411 \\
+RoBERTa (b) CLARITY $\rightarrow$ hearings & \textbf{0.603} $\pm$ 0.094 & \textbf{0.594} \\
+LLM zero-shot & 0.475 $\pm$ 0.026 & 0.473 \\
+LLM few-shot & 0.553 $\pm$ 0.060 & 0.551 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Macro-F1 under 5-fold cross-validation grouped by hearing (mean $\pm$ SD across folds; pooled = all out-of-fold predictions).}
 \label{tab:cv}
 \end{table}
@@ -150,16 +148,16 @@ LLM few-shot & \TODO{} & \TODO{} \\
 \label{fig:cv}
 \end{figure}
 
-\textbf{Difficulty ablation.} Adding the five difficulty features to TF-IDF changes pooled macro-F1 from \TODO{X} to \TODO{X}; stacked on the best model's out-of-fold probabilities, from \TODO{X} to \TODO{X}. \TODO{Interpretation: difficulty adds little / some predictive information beyond the text.}
+\textbf{Difficulty ablation.} Adding the five difficulty features to TF-IDF raises pooled macro-F1 from 0.381 to 0.451. When stacked on the best model's out-of-fold probabilities (a logistic regression on its log-probabilities), they change it from 0.568 to 0.567. Difficulty helps a weak bag-of-words model but then adds nothing once RoBERTa has read the question, suggesting the cross-encoder already captures the difficulty or hostility of a question.
 
 \subsection{Error analysis}
-Out-of-fold, the best model makes \TODO{N} errors on \TODO{N} exchanges; the most common confusion is \TODO{true $\rightarrow$ predicted} (\TODO{N}). Reading them, I see three recurring patterns.
-\emph{Long, on-topic deflections.} Asked why the 2011 budget eliminates the Citizens Corps program that the department's own strategy review praises, the Secretary describes the resilience framework (``empowered individuals\ldots capable communities\ldots a responsive Federal system'') and never mentions the program. Answers like this share many words with the question, which is exactly what fools the lexical baseline.
-\emph{Multi-part questions.} When a member asks two or three questions in one turn, witnesses typically answer one and drop the most uncomfortable; e.g., asked whether a nuclear agreement's benefits outweigh proliferation risks \emph{and} whether human rights were raised, the witness answers only the first. \TODO{X\%} of errors carry my ``multi'' note versus \TODO{X\%} of all exchanges.
-\emph{Procedural non-answers.} ``I will get it back for the record'' and ``better left for the closed session'' are Clear Non-Replies by the scheme but are often legitimate procedure rather than strategy. \TODO{Add one or two misclassified examples from figures/errors.csv.}
+Across the five cross-validation test folds, where each exchange is predicted by a model that never trained on it, the best model makes 87 errors on 234 exchanges (precision/recall: Clear Reply 0.79/0.65, Ambivalent 0.52/0.56, Clear Non-Reply 0.41/0.73). The most common confusion is Clear Reply $\rightarrow$ Ambivalent (36), then Ambivalent $\rightarrow$ Clear Reply (22) and Ambivalent $\rightarrow$ Clear Non-Reply (14); a true Clear Non-Reply is never predicted as a Clear Reply. Reading the errors, I note three recurring patterns.
+First, \emph{preambles before a direct answer.} When asked whether aliens subject to the Creppy memo could introduce evidence and call witnesses, the witness opens with ``There has been quite a bit of confusion surrounding this issue'' before saying they ``were given full and fair opportunity to litigate their claims, to present evidence.'' Hedged openings like this pull direct answers toward Ambivalent, which is the majority class in the CLARITY data the model was first trained on.
+Second, \emph{surface cues that contradict the content.} The model keys on phrases rather than on what follows them. For example, when asked how many analysts the office will have, a witness says ``I would come back with an official number for you at a later time. But it is roughly\ldots 150'', which is a Clear Reply that the model calls a Non-Reply (0.85). Conversely, an FBI witness asked why the Bureau does not prosecute more infringement cases begins ``Well, yes, sir'' and then describes the founding of the Cyber Crime Division. In this instance, the model calls this deflection a Clear Reply (0.91).
+Third, \emph{the Ambivalent/Non-Reply boundary.} Many of the model's most confident errors are answers I labeled Ambivalent that contain refusal language (``premature and inappropriate'' to comment, declining a hypothetical, an offer to get back to the member). Similar to my disagreements with the second annotator, these are borderline cases where it is unclear whether an answer is Ambivalent, so part of this error may be label ambiguity rather than model failure. Multi-part questions are not a major source of error as 6.9\% of errors carry my ``multi'' note versus 10.8\% of all labeled exchanges.
 
 \subsection{Party alignment}
-Figure~\ref{fig:party} and Table~\ref{tab:party} report evasion by party alignment over \TODO{N} federal-witness exchanges. The corrected estimates differ from the model-only ones \TODO{direction}, as expected given that the model over-flags dodges. \TODO{Main result in one or two sentences, with the 95\% CI, for both outcomes.} The witness fixed-effects check, comparing each witness to themselves, gives \TODO{X} (SE \TODO{X}). Opposing-party questions are slightly more negative in tone than aligned-party ones (mean VADER negativity \TODO{0.048 vs.\ 0.040}), while their length, number of sub-questions, and yes/no form are nearly identical.
+Figure~\ref{fig:party} and Table~\ref{tab:party} report evasion by party alignment over a series of 12,063 federal-witness exchanges (excluding non-federal witnesses and hand-offs), and are corrected with 225 hand-labeled ones. The corrected rates are lower than the model-only ones for both groups (e.g., Clear Non-Reply 11.4\% vs.\ 16.8\% for opposing-party questioners), which is as expected given that the model over-flags evasion. Opposing-party questioners receive slightly more evasion than aligned ones, but neither difference is distinguishable from zero: $+$1.7 points for Clear Non-Reply (95\% CI $-$3.2 to $+$6.7) and $+$6.3 points for Ambivalent or Non-Reply ($-$3.8 to $+$16.3). A full rerun of the notebook gave the same conclusion: $+$2.1 points for Clear Non-Reply (95\% CI $-$3.0 to $+$7.2) and $+$7.2 for Ambivalent or Non-Reply ($-$3.2 to $+$17.5). The regression with controls also agrees (Table~\ref{tab:party}): the aligned coefficient is negative for both outcomes and the direction the hypothesis predicts, with confidence intervals that include zero. The model-only witness fixed-effects check, which compares each witness to themselves, gives a small but precise $-$2.6 points for Clear Non-Reply (SE 0.7), however it is not corrected for model error, meaning it is only a suggestive result. Furthermore, question difficulty does not differ by alignment: opposing-party questions are marginally more negative in tone (mean VADER negativity 0.048 vs.\ 0.041), while their length (77 vs.\ 79 words), number of sub-questions (1.44 vs.\ 1.46), yes/no form (41\% both), and loaded framing (1.4\% vs.\ 1.5\%) appear nearly identical.
 
 \begin{figure}[t]
 \centering
@@ -170,32 +168,47 @@ Figure~\ref{fig:party} and Table~\ref{tab:party} report evasion by party alignme
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{lcc}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcc}
 \toprule
  & Non-Reply & Amb.\ or Non-Reply \\
 \midrule
-Aligned (same party) & \TODO{} & \TODO{} \\
-\quad 95\% CI & \TODO{} & \TODO{} \\
-Questioner Republican & \TODO{} & \TODO{} \\
-Negative tone & \TODO{} & \TODO{} \\
-Loaded framing & \TODO{} & \TODO{} \\
+Aligned (same party) & $-$0.012 & $-$0.076 \\
+\quad 95\% CI & [$-$0.070, 0.047] & [$-$0.193, 0.042] \\
+Questioner Republican & 0.015 & $-$0.031 \\
+Negative tone & 0.307 & $-$0.284 \\
+Loaded framing & $-$0.071 & $-$0.256 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Prediction-powered linear probability models (selected coefficients; controls also include number of sub-questions, yes/no form, length, and Congress fixed effects; SEs clustered by hearing).}
 \label{tab:party}
 \end{table}
 
 \subsection{Demo and stress testing}
-The repository includes a web demo (\texttt{nlp web}; Figure~\ref{fig:demo}) that labels a pasted exchange and shows the model's confidence in each label. Stress tests: \TODO{try (1) a direct answer padded with a long preamble, (2) ``I'll get back to you'' phrased formally, (3) a pure subject change that reuses the question's words, (4) a correct answer to a very long multi-part question; report what the model does and why.}
+For the screenshots and stress tests, I ran the demo with the final RoBERTa model (variant (b), trained on all hearing labels in a second run of the notebook). To test, I wrote six inputs that target the error patterns in Section~5.3 (Table~\ref{tab:stress}). The results show that clear examples are most successful, specifically with Clear Reply and Clear Non-Reply. It is able to clearly sift through a long preamble and catches a formal refusal with no stock phrases. However, it fails where surface cues contradict the content. For example, the model labels a real answer that includes ``get back to you'' and ``roughly 150'' as a Non-Reply (0.84), reproducing the error from Section~5.3. Also, answers that discuss the question's topic without answering it are labeled Clear Replies. Most strikingly, prefixing an unchanged non-answer with ``Well, yes, sir'' raises the model's Clear Reply probability from 0.69 to 0.92. This highlights the model's sensitivity to surface wording: three words that sound like an answer move the model more than whether the answer actually responds.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{p{4.1cm}cc}
+\toprule
+Input (written by me) & Correct & Predicted \\
+\midrule
+Long preamble, then ``the answer is no, we did not notify the committee in advance'' & CR & CR (0.88) \\ \addlinespace
+``I would respectfully ask that I be permitted to provide that figure to the committee in writing'' & NR & NR (0.95) \\ \addlinespace
+Repeats ``border security'' and ``grant programs'' but never says why funding was cut & Amb & CR (0.61) \\ \addlinespace
+``I'd have to confirm the official figure and get back to you, but it's roughly 150'' & CR & NR (0.84) \\ \addlinespace
+Describes a new Cyber Crime Division; never says whether prosecutions rose & Amb & CR (0.69) \\ \addlinespace
+Same answer, starting ``Well, yes, sir.'' & Amb & CR (0.92) \\
+\bottomrule
+\end{tabular}
+\caption{Stress tests of the demo model. CR = Clear Reply, Amb = Ambivalent, NR = Clear Non-Reply; the predicted label's probability is in parentheses.}
+\label{tab:stress}
+\end{table}
 
 \subsection{Limitations and possible biases}
-The labeled sample is small (\TODO{N} usable, with \TODO{N} Clear Non-Replies), so differences of a few points are within fold-to-fold noise. Most labels are mine, with a 50-pair agreement check. The corpus leans toward the Obama years; the regression controls for questioner party and Congress, and Bush-era hearings flip which party is ``opposing,'' but the Republican-administration side is thinner. Single-turn pairing loses context, so some questions are asked a turn earlier. The executive-branch filter is imperfect (\TODO{X\%} of sampled witnesses were non-federal and excluded). Finally, ``evasion'' as measured here includes procedural non-answers such as taking a question for the record, which may not reflect strategic behavior.
+There are several limitations and possible biases. The labeled sample is quite small (234 usable, with 22 Clear Non-Replies), so differences of a few points are within fold-to-fold noise. Most labels are hand-labeled by me, and agreement with a second annotator was only moderate ($\kappa$ = 0.43) which was overwhelmingly concentrated at the Ambivalent boundary, which shows that the task itself is partly subjective. The corpus also leans toward the Obama years; the regression controls for questioner party and Congress, and Bush-era hearings flip which party is ``opposing,'' yet due to available data, the Republican-administration side is thinner. Furthermore, single-turn pairing loses context, so some questions are asked in an earlier turn, and the executive-branch filter is imperfect (10\% of usable labeled exchanges involved non-federal witnesses and were excluded). Finally, ``evasion'' as measured here includes procedural non-answers, such as deferring an answer to a later written response (taking a question for the record), which may not reflect strategic behavior. The GPU training is also not entirely repeatable, as a later rerun changed variant (b)'s score by 0.05 while leaving every conclusion unchanged.
 
 \section{Conclusion}
-\TODO{Three to five sentences, in your own words: what you learned about transfer (shortcuts fail, RoBERTa holds up, hearings get more direct answers), what the party analysis showed once the model's errors were corrected, and why that correction matters for anyone using NLP predictions to answer political science questions.} Future work: label more hearings, especially under Republican administrations and recent Congresses (GovInfo transcripts for the 118th Congress); use multi-turn context to recover questions asked in earlier turns; separate procedural from strategic non-replies; and test larger LLMs.
-
-\section*{Use of AI Assistance}
-I used an AI assistant (Claude) to help write and debug the code, explain methods, and draft and edit parts of this report. All hand labels, labeling rules, and the interpretation of results are my own. After I finished labeling, the assistant suggested short note tags (e.g., ``deflection,'' ``partial'') for 98 exchanges I had left without notes; I reviewed each suggestion before adding it. No labels were changed.
+This project shows that every model tested performed worse on hearings than on interviews. Word-matching dropped the most (0.47 $\rightarrow$ 0.27), while RoBERTa held up much better (0.57 $\rightarrow$ 0.47). Importantly, officials under oath answer directly much more often than presidents in interviews (56\% vs.\ 26\% Clear Replies). Regarding the best approach, training on interviews first and then on a few hundred hearing labels worked much better than hearing labels alone (0.55--0.60 vs.\ 0.39), although it only matched an LLM that was simply shown six examples (0.55). The model's main weakness is that it reacts to surface phrases (``get back to you,'' ``Well, yes, sir'') more than to whether the answer responds, which the stress tests confirmed. On the political question, after correcting for the model's errors and controlling for question difficulty, opposing-party questioners received slightly more evasion, but it was not significant ($+$1.7 points, 95\% CI $-$3.2 to $+$6.7), and this held in the rerun. Question difficulty also barely differed by party. The correction was critical as the model alone overstated evasion by several points (17\% vs.\ 11\% Non-Replies), which means that taking its predictions at face value would likely have given misleading numbers. For future work, there are several possible modifications to improve the mode: label more hearings, especially under Republican administrations and recent Congresses; use multi-turn context to recover questions asked in earlier turns; and separate procedural from strategic non-replies.
 
 \bibliography{references}
 \bibliographystyle{acl_natbib}
@@ -205,7 +218,7 @@ I used an AI assistant (Claude) to help write and debug the code, explain method
 \begin{figure}[h]
 \centering
 \includegraphics[width=\columnwidth]{figures/demo.png}
-\caption{The demo labeling an exchange from the hearing sample.}
+\caption{The demo labels the Citizens Corps exchange from my hearing sample using the final RoBERTa model. This exchange is found in the model's training data.}
 \label{fig:demo}
 \end{figure}
 
